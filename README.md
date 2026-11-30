@@ -22,7 +22,7 @@ Notas de arquitectura y convenciones en [`AGENTS.md`](./AGENTS.md).
 
 ## Desarrollo
 
-Requiere Node ≥ 24.19.0 y pnpm.
+Requiere Node 24.22.1 y pnpm.
 
 ```bash
 pnpm install

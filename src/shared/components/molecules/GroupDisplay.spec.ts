@@ -80,11 +80,39 @@ describe('GroupDisplay', () => {
     expect(wrapper.classes()).toContain('is-over');
   });
 
+  it('presents savings below the goal as what is left to contribute without flagging it', () => {
+    const wrapper = mountCard(false, { group: 'savings', allocated: 5000, spent: 2000 });
+
+    expect(cells(wrapper)).toEqual(['Objetivo 50,00 €', 'Aportado 20,00 €', 'Por aportar 30,00 €']);
+    expect(wrapper.find('.amount-value--flag').exists()).toBe(false);
+    expect(wrapper.classes()).toContain('is-ok');
+  });
+
+  it('marks savings that reach the goal as met', () => {
+    const wrapper = mountCard(false, { group: 'savings', allocated: 5000, spent: 5000 });
+
+    expect(wrapper.find('.group-percentage').text()).toBe('100%');
+    expect(cells(wrapper)[2]).toBe('Por aportar 0,00 €');
+    expect(wrapper.classes()).toContain('is-met');
+  });
+
+  it('relabels the amounts when the card switches group', async () => {
+    const wrapper = mountCard(false);
+
+    await wrapper.setProps({ group: 'savings' });
+
+    expect(cells(wrapper)).toEqual([
+      'Objetivo 100,00 €',
+      'Aportado 25,00 €',
+      'Por aportar 75,00 €',
+    ]);
+  });
+
   it('shows saving above the goal as extra with its real percentage', () => {
     const wrapper = mountCard(false, { group: 'savings', allocated: 5000, spent: 6000 });
 
     expect(wrapper.find('.group-percentage').text()).toBe('120%');
-    expect(cells(wrapper)).toEqual(['Asignado 50,00 €', 'Ahorrado 60,00 €', 'Extra 10,00 €']);
+    expect(cells(wrapper)).toEqual(['Objetivo 50,00 €', 'Aportado 60,00 €', 'Extra 10,00 €']);
     expect(wrapper.classes()).not.toContain('is-over');
   });
 
@@ -92,7 +120,7 @@ describe('GroupDisplay', () => {
     const wrapper = mountCard(false, { group: 'savings', allocated: 0 });
 
     expect(wrapper.find('.group-percentage').text()).toBe('Sin asignación');
-    expect(cells(wrapper)).toEqual(['Asignado 0,00 €', 'Ahorrado 25,00 €', 'Extra 25,00 €']);
+    expect(cells(wrapper)).toEqual(['Objetivo 0,00 €', 'Aportado 25,00 €', 'Extra 25,00 €']);
   });
 
   it('flags a saving just short of the goal instead of rounding it up', () => {

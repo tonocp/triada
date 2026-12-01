@@ -26,7 +26,10 @@ describe('groupStatus', () => {
     ['wants', 0, 0, 'ok'],
     ['wants', 0, 2500, 'over'],
     ['savings', 5000, 4500, 'ok'],
-    ['savings', 5000, 6000, 'ok'],
+    ['savings', 5000, 4999, 'ok'],
+    ['savings', 5000, 5000, 'met'],
+    ['savings', 5000, 6000, 'met'],
+    ['savings', 0, 0, 'ok'],
     ['savings', 0, 2500, 'ok'],
   ] as const)('%s with %i allocated and %i spent is %s', (group, allocated, spent, status) => {
     expect(groupStatus({ group, allocated, spent })).toBe(status);

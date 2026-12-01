@@ -13,7 +13,7 @@ export interface GroupBalance {
   amount: number;
 }
 
-export type GroupStatus = 'ok' | 'warn' | 'over';
+export type GroupStatus = 'ok' | 'warn' | 'over' | 'met';
 
 export function groupBalance({ group, allocated, spent }: GroupBucket): GroupBalance {
   if (spent <= allocated) return { kind: 'remaining', amount: allocated - spent };
@@ -23,6 +23,7 @@ export function groupBalance({ group, allocated, spent }: GroupBucket): GroupBal
 export function groupStatus(bucket: GroupBucket): GroupStatus {
   if (groupBalance(bucket).kind === 'excess') return 'over';
   const { group, allocated, spent } = bucket;
+  if (group === 'savings') return allocated > 0 && spent >= allocated ? 'met' : 'ok';
   const usedPercent = allocated > 0 ? Math.round((spent / allocated) * 100) : 0;
-  return group !== 'savings' && usedPercent >= WARN_PERCENT ? 'warn' : 'ok';
+  return usedPercent >= WARN_PERCENT ? 'warn' : 'ok';
 }

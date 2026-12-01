@@ -1,11 +1,7 @@
 <template>
   <div
     class="group-display"
-    :class="{
-      'group-display--interactive': interactive,
-      'is-warn': progress.state === 'warn',
-      'is-over': progress.state === 'over',
-    }"
+    :class="[`is-${progress.state}`, { 'group-display--interactive': interactive }]"
     :id="groupCardId(group)"
     :data-group="group"
     :role="interactive ? 'button' : undefined"
@@ -28,18 +24,16 @@
 
     <div class="group-amounts">
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.allocated') }}</span>
+        <span class="amount-label">{{ t(amountLabels.allocated) }}</span>
         <span class="amount-value">{{ formatCurrencyValue(allocated) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{
-          t(group === 'savings' ? 'dashboard.saved' : 'dashboard.spent')
-        }}</span>
+        <span class="amount-label">{{ t(amountLabels.spent) }}</span>
         <span class="amount-value">{{ formatCurrencyValue(spent) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{ t(`dashboard.${progress.balance.kind}`) }}</span>
-        <span class="amount-value amount-value--flag">{{
+        <span class="amount-label">{{ t(balanceLabel) }}</span>
+        <span class="amount-value" :class="{ 'amount-value--flag': flagBalance }">{{
           formatCurrencyValue(progress.balance.amount)
         }}</span>
       </div>
@@ -59,6 +53,22 @@ const GROUP_ICONS: Record<GroupType, string> = {
   needs: 'pi pi-home',
   wants: 'pi pi-shopping-bag',
   savings: 'pi pi-wallet',
+};
+
+const SPENDING_LABELS = {
+  allocated: 'dashboard.allocated',
+  spent: 'dashboard.spent',
+  remaining: 'dashboard.remaining',
+};
+
+const GROUP_AMOUNT_LABELS: Record<GroupType, typeof SPENDING_LABELS> = {
+  needs: SPENDING_LABELS,
+  wants: SPENDING_LABELS,
+  savings: {
+    allocated: 'dashboard.savingsGoal',
+    spent: 'dashboard.contributed',
+    remaining: 'dashboard.leftToContribute',
+  },
 };
 
 const { t } = useI18n();
@@ -92,6 +102,14 @@ function onSpace(event: KeyboardEvent): void {
 const groupIcon = GROUP_ICONS[props.group];
 const groupLabel = computed(() => t(`groups.${props.group}`));
 const progress = computed(() => budgetProgress(props));
+const amountLabels = computed(() => GROUP_AMOUNT_LABELS[props.group]);
+const balanceLabel = computed(() => {
+  const { kind } = progress.value.balance;
+  return kind === 'remaining' ? amountLabels.value.remaining : `dashboard.${kind}`;
+});
+const flagBalance = computed(
+  () => props.group !== 'savings' || progress.value.balance.kind !== 'remaining',
+);
 const percentageLabel = computed(() => {
   if (progress.value.percent === null) return t('dashboard.unallocated');
   if (progress.value.nearLimit === 'above') return '>100%';
@@ -176,6 +194,9 @@ const percentageLabel = computed(() => {
 .is-over .group-percentage {
   color: #fff;
 }
+.is-met .group-percentage {
+  color: var(--t-ok);
+}
 
 .group-bar {
   height: 0.55rem;
@@ -213,6 +234,7 @@ const percentageLabel = computed(() => {
 }
 
 .amount-value {
+  color: var(--t-ink);
   font-size: 0.82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

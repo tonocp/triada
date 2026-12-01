@@ -60,6 +60,13 @@ function submitAddExpense(): void {
   cy.get('.expense-sheet').should('not.exist');
 }
 
+function addSavings(amount: string): void {
+  openAddExpense();
+  cy.get('[data-testid="expense-group-selector"] [data-group="savings"]').click();
+  cy.get('#expense-amount').clear().type(amount);
+  submitAddExpense();
+}
+
 function buildImportSnapshot(): Record<string, unknown> {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -336,6 +343,7 @@ describe('Budget flow', () => {
   });
 
   it('should apply recurring expense from current month to future months', () => {
+    freezeMidJune();
     createBudget('1000');
 
     openAddExpense();
@@ -346,6 +354,14 @@ describe('Budget flow', () => {
     cy.get('#expense-recurring').check({ force: true });
     cy.get('#expense-recurring').should('be.checked');
     submitAddExpense();
+
+    cy.get('.month-selector .p-button').last().click({ force: true });
+    cy.get('.budget-summary .triad-ring-caption').should('have.text', 'Registrado');
+    cy.get('.budget-summary .triad-ring-value').should('have.text', '50,00 €');
+    cy.get('.group-display[data-group="needs"]').click();
+    cy.contains('.expense-history-item', 'Renta fija')
+      .find('.expense-history-recurring')
+      .should('have.text', 'Recurrente');
   });
 
   it('should distinguish an exact monthly limit from an excess and link to the affected card', () => {
@@ -409,17 +425,41 @@ describe('Budget flow', () => {
     goToMonth();
     const savingsCard = '.group-display[data-group="savings"]';
 
-    openAddExpense();
-    cy.get('[data-testid="expense-group-selector"] [data-group="savings"]').click();
-    cy.get('#expense-amount').clear().type('25');
-    submitAddExpense();
+    addSavings('25');
 
     cy.get(`${savingsCard} .group-percentage`).should('have.text', 'Sin asignación');
     cy.get(savingsCard)
-      .should('contain.text', 'Ahorrado')
+      .should('contain.text', 'Aportado')
       .and('contain.text', 'Extra')
       .and('not.have.class', 'is-over');
     cy.get('.budget-overages').should('not.exist');
+  });
+
+  it('should present savings as a goal in both month and year', () => {
+    createBudget('1000');
+    const savingsCard = '.group-display[data-group="savings"]';
+    cy.get(savingsCard).should('contain.text', 'Objetivo').and('contain.text', 'Por aportar');
+    goToMonth();
+    addSavings('50');
+
+    cy.contains(`${savingsCard} .amount-cell`, 'Objetivo').should('contain.text', '200,00 €');
+    cy.contains(`${savingsCard} .amount-cell`, 'Aportado').should('contain.text', '50,00 €');
+    cy.contains(`${savingsCard} .amount-cell`, 'Por aportar').should('contain.text', '150,00 €');
+    cy.get(`${savingsCard} .amount-cell`).last().find('.amount-value')
+      .should('have.css', 'color', 'rgb(20, 20, 15)');
+
+    for (const [amount, percent, balanceLabel, balanceColor] of [
+      ['150', '100%', 'Por aportar', 'rgb(20, 20, 15)'],
+      ['20', '110%', 'Extra', 'rgb(21, 122, 84)'],
+    ]) {
+      addSavings(amount);
+
+      cy.get(`${savingsCard} .group-percentage`)
+        .should('have.text', percent)
+        .and('have.css', 'color', 'rgb(21, 122, 84)');
+      cy.contains(`${savingsCard} .amount-cell`, balanceLabel).find('.amount-value')
+        .should('have.css', 'color', balanceColor);
+    }
   });
 
   it('should add an expense to the month in view and back-fill a recurring one from there', () => {

@@ -21,7 +21,7 @@
         :label="t('dashboard.monthlyIncome')"
         :income="budgetMonth.monthlyIncome"
         :buckets="allocations"
-        :ring-caption="t('dashboard.spent')"
+        :ring-caption="t('dashboard.registered')"
         :ring-value="formatCurrencyValue(totalSpent)"
         :ring-sub="ringSub"
         show-allocated

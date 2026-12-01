@@ -46,6 +46,7 @@
   --t-ok: #157a54;
   --t-warn: #e8a33d;
   --t-over: #e5484d;
+  --t-over-strong: #b4232a;
 
   /* Accent — same hue as the "needs" bucket / brand primary. */
   --t-accent: var(--t-needs);

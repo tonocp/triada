@@ -23,6 +23,7 @@
 
 <script setup lang="ts">
 import { GROUP_ORDER, groupShares, type GroupType } from '@/domain/entities';
+import { budgetProgress } from '@/shared/utils/budgetProgress';
 import { computed } from 'vue';
 
 interface RingBucket {
@@ -55,8 +56,7 @@ const conicGradient = computed(() => {
   const stops = GROUP_ORDER.flatMap((group) => {
     const span = spanFor(group);
     const bucket = byGroup.get(group);
-    const spentFraction =
-      bucket && bucket.allocated > 0 ? Math.min(bucket.spent / bucket.allocated, 1) : 0;
+    const spentFraction = bucket ? budgetProgress(bucket).width / 100 : 0;
 
     const start = cursor;
     const visibleEnd = start + span - GAP;

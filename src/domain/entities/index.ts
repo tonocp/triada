@@ -5,3 +5,4 @@ export * from './BudgetYear';
 export * from './Category';
 export * from './Expense';
 export * from './Group';
+export * from './GroupBalance';

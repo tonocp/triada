@@ -30,6 +30,10 @@ function navTo(label: 'Año' | 'Mes' | 'Ajustes'): void {
   cy.contains('.bottom-nav a', label).click();
 }
 
+function freezeMidJune(): void {
+  cy.clock(new Date(2026, 5, 15, 12).getTime(), ['Date']);
+}
+
 function goToMonth(): void {
   navTo('Mes');
   cy.url().should('include', '/month');
@@ -339,7 +343,86 @@ describe('Budget flow', () => {
     submitAddExpense();
   });
 
+  it('should distinguish an exact monthly limit from an excess and link to the affected card', () => {
+    cy.viewport('iphone-8');
+    createBudget('1000');
+    goToMonth();
+    const needsCard = '.group-display[data-group="needs"]';
+
+    openAddExpense();
+    cy.get('#expense-amount').clear().type('500');
+    submitAddExpense();
+
+    cy.get(needsCard).should('contain.text', '100%').and('contain.text', 'Restante');
+    cy.get('.budget-overages').should('not.exist');
+
+    openAddExpense();
+    cy.get('#expense-amount').clear().type('0.01');
+    submitAddExpense();
+
+    cy.get(needsCard).should('contain.text', '>100%').and('contain.text', 'Exceso');
+    cy.get(`${needsCard} .group-percentage`).should('have.css', 'color', 'rgb(255, 255, 255)');
+    cy.get(`${needsCard} .amount-value--flag`).should('have.css', 'color', 'rgb(180, 35, 42)');
+    const overageAlert = () => cy.contains('.budget-overages button', '0,01 € de exceso');
+    overageAlert().should('not.have.attr', 'aria-controls');
+    overageAlert().click();
+    cy.focused().should('match', needsCard);
+    cy.get(needsCard).should(($card) => {
+      const card = $card[0]!;
+      expect(card.getBoundingClientRect().top).to.be.within(
+        0,
+        card.ownerDocument.defaultView!.innerHeight,
+      );
+    });
+  });
+
+  it('should link an annual excess to the annual group card', () => {
+    createBudget('1000');
+    openAddExpense();
+    cy.get('#expense-amount').clear().type('8040');
+    submitAddExpense();
+    navTo('Año');
+
+    cy.contains('.budget-overages button', '2.040,00 € de exceso').click();
+    cy.focused().should('match', '.group-display[data-group="needs"]');
+    cy.get('[data-testid="annual-group-needs"]').should('contain.text', '134%');
+  });
+
+  it('should alert on spending without an allocation and omit the percentage', () => {
+    cy.get('#split-needs').clear().type('0');
+    cy.get('#split-wants').clear().type('80');
+    createBudget('1000');
+
+    openAddExpense();
+    cy.get('#expense-amount').clear().type('25');
+    submitAddExpense();
+
+    cy.contains('.budget-overages button', 'Necesidades · 25,00 € de exceso').should('be.visible');
+    cy.get('.group-display[data-group="needs"] .group-percentage').should('have.text', 'Sin asignación');
+  });
+
+  it('should show saving without a goal as extra instead of an excess', () => {
+    cy.get('#split-savings').clear().type('0');
+    cy.get('#split-wants').clear().type('50');
+    createBudget('1000');
+    goToMonth();
+    const savingsCard = '.group-display[data-group="savings"]';
+
+    openAddExpense();
+    cy.get('[data-testid="expense-group-selector"] [data-group="savings"]').click();
+    cy.get('#expense-amount').clear().type('25');
+    submitAddExpense();
+
+    cy.get(`${savingsCard} .group-percentage`).should('have.text', 'Sin asignación');
+    cy.get(savingsCard)
+      .should('contain.text', 'Ahorrado')
+      .and('contain.text', 'Extra')
+      .and('not.have.class', 'is-over');
+    cy.get('.budget-overages').should('not.exist');
+  });
+
   it('should add an expense to the month in view and back-fill a recurring one from there', () => {
+    freezeMidJune();
     createBudget('1200');
     goToMonth();
 
@@ -388,6 +471,7 @@ describe('Budget flow', () => {
   });
 
   it('should update monthly income from selected month to future months only', () => {
+    freezeMidJune();
     createBudget('1000');
     goToMonth();
 

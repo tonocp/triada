@@ -3,25 +3,26 @@
     class="group-display"
     :class="{
       'group-display--interactive': interactive,
-      'is-warn': progressState === 'warn',
-      'is-over': progressState === 'over',
+      'is-warn': progress.state === 'warn',
+      'is-over': progress.state === 'over',
     }"
+    :id="groupCardId(group)"
     :data-group="group"
     :role="interactive ? 'button' : undefined"
     :tabindex="interactive ? 0 : undefined"
     @click="onSelect"
-    @keydown.enter.prevent="onSelect"
+    @keydown.enter.prevent="!$event.repeat && onSelect()"
   >
     <div class="group-header">
       <span class="group-icon-tile">
         <i :class="groupIcon" aria-hidden="true"></i>
       </span>
       <span class="group-label">{{ groupLabel }}</span>
-      <span class="group-percentage">{{ progressPercent }}%</span>
+      <span class="group-percentage">{{ percentageLabel }}</span>
     </div>
 
     <div class="group-bar">
-      <div class="group-bar-fill" :style="{ width: `${progressPercent}%` }"></div>
+      <div class="group-bar-fill" :style="{ width: `${progress.width}%` }"></div>
     </div>
 
     <div class="group-amounts">
@@ -30,20 +31,26 @@
         <span class="amount-value">{{ formatCurrencyValue(allocated) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.spent') }}</span>
+        <span class="amount-label">{{
+          t(group === 'savings' ? 'dashboard.saved' : 'dashboard.spent')
+        }}</span>
         <span class="amount-value">{{ formatCurrencyValue(spent) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.remaining') }}</span>
-        <span class="amount-value amount-value--flag">{{ formatCurrencyValue(remaining) }}</span>
+        <span class="amount-label">{{ t(`dashboard.${progress.balance.kind}`) }}</span>
+        <span class="amount-value amount-value--flag">{{
+          formatCurrencyValue(progress.balance.amount)
+        }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { type GroupType } from '@/domain/entities';
+import type { GroupType } from '@/domain/entities';
 import { useCurrency } from '@/shared/composables/useCurrency';
+import { budgetProgress } from '@/shared/utils/budgetProgress';
+import { groupCardId } from '@/shared/utils/groupCard';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -52,9 +59,6 @@ const GROUP_ICONS: Record<GroupType, string> = {
   wants: 'pi pi-shopping-bag',
   savings: 'pi pi-wallet',
 };
-
-const WARN_RATIO = 0.8;
-const OVER_RATIO = 1;
 
 const { t } = useI18n();
 const { formatCurrency: formatCurrencyValue } = useCurrency();
@@ -80,19 +84,12 @@ function onSelect(): void {
 
 const groupIcon = GROUP_ICONS[props.group];
 const groupLabel = computed(() => t(`groups.${props.group}`));
-const remaining = computed(() => props.allocated - props.spent);
-
-const progressPercent = computed(() => {
-  if (props.allocated <= 0) return 0;
-  return Math.min(100, Math.round((props.spent / props.allocated) * 100));
-});
-
-const progressState = computed<'ok' | 'warn' | 'over'>(() => {
-  if (props.group === 'savings' || props.allocated <= 0) return 'ok';
-  const ratio = props.spent / props.allocated;
-  if (ratio > OVER_RATIO) return 'over';
-  if (ratio >= WARN_RATIO) return 'warn';
-  return 'ok';
+const progress = computed(() => budgetProgress(props));
+const percentageLabel = computed(() => {
+  if (progress.value.percent === null) return t('dashboard.unallocated');
+  if (progress.value.nearLimit === 'above') return '>100%';
+  if (progress.value.nearLimit === 'below') return '<100%';
+  return `${progress.value.percent}%`;
 });
 </script>
 
@@ -115,15 +112,16 @@ const progressState = computed<'ok' | 'warn' | 'over'>(() => {
 }
 .group-display.is-over {
   --status: var(--t-over);
-  --status-soft: var(--t-over);
-  --remaining-color: var(--t-over);
+  --status-soft: var(--t-over-strong);
+  --remaining-color: var(--t-over-strong);
 }
 
 .group-display--interactive {
   cursor: pointer;
 }
 
-.group-display--interactive:focus-visible {
+.group-display:focus-visible,
+.group-display[data-targeted]:focus {
   outline: 2px solid var(--t-accent);
   outline-offset: 2px;
 }
@@ -166,6 +164,7 @@ const progressState = computed<'ok' | 'warn' | 'over'>(() => {
   font-variant-numeric: tabular-nums;
   background: var(--status-soft);
   color: var(--t-ink);
+  text-align: center;
 }
 .is-over .group-percentage {
   color: #fff;

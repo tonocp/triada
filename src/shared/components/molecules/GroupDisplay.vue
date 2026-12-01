@@ -1,49 +1,51 @@
 <template>
   <div
     class="group-display"
-    :class="{
-      'group-display--interactive': interactive,
-      'is-warn': progressState === 'warn',
-      'is-over': progressState === 'over',
-    }"
+    :class="[`is-${progress.state}`, { 'group-display--interactive': interactive }]"
+    :id="groupCardId(group)"
     :data-group="group"
     :role="interactive ? 'button' : undefined"
     :tabindex="interactive ? 0 : undefined"
     @click="onSelect"
-    @keydown.enter.prevent="onSelect"
+    @keydown.enter.prevent="!$event.repeat && onSelect()"
+    @keydown.space="onSpace"
   >
     <div class="group-header">
       <span class="group-icon-tile">
         <i :class="groupIcon" aria-hidden="true"></i>
       </span>
       <span class="group-label">{{ groupLabel }}</span>
-      <span class="group-percentage">{{ progressPercent }}%</span>
+      <span class="group-percentage">{{ percentageLabel }}</span>
     </div>
 
     <div class="group-bar">
-      <div class="group-bar-fill" :style="{ width: `${progressPercent}%` }"></div>
+      <div class="group-bar-fill" :style="{ width: `${progress.width}%` }"></div>
     </div>
 
     <div class="group-amounts">
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.allocated') }}</span>
+        <span class="amount-label">{{ t(amountLabels.allocated) }}</span>
         <span class="amount-value">{{ formatCurrencyValue(allocated) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.spent') }}</span>
+        <span class="amount-label">{{ t(amountLabels.spent) }}</span>
         <span class="amount-value">{{ formatCurrencyValue(spent) }}</span>
       </div>
       <div class="amount-cell">
-        <span class="amount-label">{{ t('dashboard.remaining') }}</span>
-        <span class="amount-value amount-value--flag">{{ formatCurrencyValue(remaining) }}</span>
+        <span class="amount-label">{{ t(balanceLabel) }}</span>
+        <span class="amount-value" :class="{ 'amount-value--flag': flagBalance }">{{
+          formatCurrencyValue(progress.balance.amount)
+        }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { type GroupType } from '@/domain/entities';
+import type { GroupType } from '@/domain/entities';
 import { useCurrency } from '@/shared/composables/useCurrency';
+import { budgetProgress } from '@/shared/utils/budgetProgress';
+import { groupCardId } from '@/shared/utils/groupCard';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -53,8 +55,21 @@ const GROUP_ICONS: Record<GroupType, string> = {
   savings: 'pi pi-wallet',
 };
 
-const WARN_RATIO = 0.8;
-const OVER_RATIO = 1;
+const SPENDING_LABELS = {
+  allocated: 'dashboard.allocated',
+  spent: 'dashboard.spent',
+  remaining: 'dashboard.remaining',
+};
+
+const GROUP_AMOUNT_LABELS: Record<GroupType, typeof SPENDING_LABELS> = {
+  needs: SPENDING_LABELS,
+  wants: SPENDING_LABELS,
+  savings: {
+    allocated: 'dashboard.savingsGoal',
+    spent: 'dashboard.contributed',
+    remaining: 'dashboard.leftToContribute',
+  },
+};
 
 const { t } = useI18n();
 const { formatCurrency: formatCurrencyValue } = useCurrency();
@@ -78,21 +93,28 @@ function onSelect(): void {
   emit('select', props.group);
 }
 
+function onSpace(event: KeyboardEvent): void {
+  if (!props.interactive) return;
+  event.preventDefault();
+  if (!event.repeat) emit('select', props.group);
+}
+
 const groupIcon = GROUP_ICONS[props.group];
 const groupLabel = computed(() => t(`groups.${props.group}`));
-const remaining = computed(() => props.allocated - props.spent);
-
-const progressPercent = computed(() => {
-  if (props.allocated <= 0) return 0;
-  return Math.min(100, Math.round((props.spent / props.allocated) * 100));
+const progress = computed(() => budgetProgress(props));
+const amountLabels = computed(() => GROUP_AMOUNT_LABELS[props.group]);
+const balanceLabel = computed(() => {
+  const { kind } = progress.value.balance;
+  return kind === 'remaining' ? amountLabels.value.remaining : `dashboard.${kind}`;
 });
-
-const progressState = computed<'ok' | 'warn' | 'over'>(() => {
-  if (props.group === 'savings' || props.allocated <= 0) return 'ok';
-  const ratio = props.spent / props.allocated;
-  if (ratio > OVER_RATIO) return 'over';
-  if (ratio >= WARN_RATIO) return 'warn';
-  return 'ok';
+const flagBalance = computed(
+  () => props.group !== 'savings' || progress.value.balance.kind !== 'remaining',
+);
+const percentageLabel = computed(() => {
+  if (progress.value.percent === null) return t('dashboard.unallocated');
+  if (progress.value.nearLimit === 'above') return '>100%';
+  if (progress.value.nearLimit === 'below') return '<100%';
+  return `${progress.value.percent}%`;
 });
 </script>
 
@@ -115,15 +137,16 @@ const progressState = computed<'ok' | 'warn' | 'over'>(() => {
 }
 .group-display.is-over {
   --status: var(--t-over);
-  --status-soft: var(--t-over);
-  --remaining-color: var(--t-over);
+  --status-soft: var(--t-over-strong);
+  --remaining-color: var(--t-over-strong);
 }
 
 .group-display--interactive {
   cursor: pointer;
 }
 
-.group-display--interactive:focus-visible {
+.group-display:focus-visible,
+.group-display[data-targeted]:focus {
   outline: 2px solid var(--t-accent);
   outline-offset: 2px;
 }
@@ -166,9 +189,13 @@ const progressState = computed<'ok' | 'warn' | 'over'>(() => {
   font-variant-numeric: tabular-nums;
   background: var(--status-soft);
   color: var(--t-ink);
+  text-align: center;
 }
 .is-over .group-percentage {
   color: #fff;
+}
+.is-met .group-percentage {
+  color: var(--t-ok);
 }
 
 .group-bar {
@@ -207,6 +234,7 @@ const progressState = computed<'ok' | 'warn' | 'over'>(() => {
 }
 
 .amount-value {
+  color: var(--t-ink);
   font-size: 0.82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

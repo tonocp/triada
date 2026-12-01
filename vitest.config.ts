@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    css: { include: [/tokens\.css/] },
     exclude: ['node_modules', 'dist', '.idea', '.git', '.cache', 'e2e/**'],
     coverage: {
       provider: 'v8',

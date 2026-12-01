@@ -48,7 +48,7 @@
           :income="annualIncomePlanned"
           :buckets="summary.totalsByGroup"
           :ring-size="150"
-          :ring-caption="t('dashboard.spent')"
+          :ring-caption="t('dashboard.registered')"
           :ring-value="`${yearProgress}%`"
         />
       </section>

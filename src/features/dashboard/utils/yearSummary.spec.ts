@@ -64,19 +64,16 @@ describe('buildYearSummary', () => {
         group: 'needs',
         allocated: 100_000,
         spent: 62_500,
-        remaining: 37_500,
       },
       {
         group: 'wants',
         allocated: 60_000,
         spent: 29_500,
-        remaining: 30_500,
       },
       {
         group: 'savings',
         allocated: 40_000,
         spent: 2_000,
-        remaining: 38_000,
       },
     ]);
   });
@@ -101,9 +98,9 @@ describe('buildYearSummary', () => {
       hasBudget: false,
       monthlyIncome: 0,
       buckets: {
-        needs: { allocated: 0, spent: 0, remaining: 0 },
-        wants: { allocated: 0, spent: 0, remaining: 0 },
-        savings: { allocated: 0, spent: 0, remaining: 0 },
+        needs: { allocated: 0, spent: 0 },
+        wants: { allocated: 0, spent: 0 },
+        savings: { allocated: 0, spent: 0 },
       },
     });
 
@@ -112,7 +109,28 @@ describe('buildYearSummary', () => {
     expect(marchSummary?.buckets.needs).toEqual({
       allocated: 50_000,
       spent: 20_000,
-      remaining: 30_000,
+    });
+  });
+
+  it('should skip allocations of an unknown group from corrupted data', () => {
+    const april = createMonth(4, 2026, {
+      needs: { allocated: 50_000, spent: 20_000 },
+      wants: { allocated: 30_000, spent: 10_000 },
+      savings: { allocated: 20_000, spent: 5_000 },
+    });
+    april.allocations.push({
+      ...april.allocations[0]!,
+      id: 'allocation-corrupted',
+      group: 'leisure' as GroupType,
+    });
+
+    const summary = buildYearSummary([april], 2026);
+
+    expect(summary.totalsByGroup.map((bucket) => bucket.group)).toEqual(GROUP_ORDER);
+    expect(summary.months[3]?.buckets).toEqual({
+      needs: { allocated: 50_000, spent: 20_000 },
+      wants: { allocated: 30_000, spent: 10_000 },
+      savings: { allocated: 20_000, spent: 5_000 },
     });
   });
 });

@@ -1276,8 +1276,7 @@ export const indexedDbBudgetRepository: BudgetRepository = {
     }
 
     const targetRow = (await requestToPromise(categoriesStore.get(input.categoryId))) as
-      | CategoryRow
-      | undefined;
+      CategoryRow | undefined;
 
     if (targetRow) {
       categoriesStore.put({

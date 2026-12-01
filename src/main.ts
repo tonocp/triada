@@ -76,8 +76,7 @@ async function bootstrap(): Promise<void> {
 
   onLocaleChange((locale) => {
     const primeVue = app.config.globalProperties.$primevue as
-      | { config?: { locale?: unknown } }
-      | undefined;
+      { config?: { locale?: unknown } } | undefined;
 
     if (primeVue?.config) {
       primeVue.config.locale = getPrimeVueLocale(locale);

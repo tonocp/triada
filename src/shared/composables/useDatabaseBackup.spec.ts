@@ -98,7 +98,9 @@ describe('useDatabaseBackup - export', () => {
 
 describe('useDatabaseBackup - import', () => {
   it("should import a snapshot and record the backup at the file's own export date", async () => {
-    const result = await (await loadModule())
+    const result = await (
+      await loadModule()
+    )
       .useDatabaseBackup()
       .importBackup(fakeFile(JSON.stringify(SNAPSHOT)));
 

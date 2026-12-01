@@ -19,7 +19,8 @@ function resetBrowserState(): void {
   cy.visit('/setup');
 }
 
-function createBudget(monthlyIncome: string): void {
+function createBudget(monthlyIncome: string, split: SplitInput = {}): void {
+  setSplit(split);
   cy.get('#income').clear();
   cy.get('#income').type(monthlyIncome);
   cy.contains('button', 'Crear Presupuesto').click();
@@ -28,6 +29,15 @@ function createBudget(monthlyIncome: string): void {
 
 function navTo(label: 'Año' | 'Mes' | 'Ajustes'): void {
   cy.contains('.bottom-nav a', label).click();
+}
+
+type SplitInput = Partial<Record<'needs' | 'wants' | 'savings', string>>;
+
+function setSplit(split: SplitInput): void {
+  for (const [group, percent] of Object.entries(split)) {
+    cy.get(`#split-${group}`).clear();
+    cy.get(`#split-${group}`).type(percent);
+  }
 }
 
 function freezeMidJune(): void {
@@ -280,12 +290,7 @@ describe('Budget flow', () => {
     cy.get('#income').clear();
     cy.get('#income').type('1000');
 
-    cy.get('#split-needs').clear();
-    cy.get('#split-needs').type('60');
-    cy.get('#split-wants').clear();
-    cy.get('#split-wants').type('25');
-    cy.get('#split-savings').clear();
-    cy.get('#split-savings').type('15');
+    setSplit({ needs: '60', wants: '25', savings: '15' });
 
     cy.contains('600,00 €').should('be.visible');
     cy.contains('250,00 €').should('be.visible');
@@ -389,9 +394,7 @@ describe('Budget flow', () => {
   });
 
   it('should alert on spending without an allocation and omit the percentage', () => {
-    cy.get('#split-needs').clear().type('0');
-    cy.get('#split-wants').clear().type('80');
-    createBudget('1000');
+    createBudget('1000', { needs: '0', wants: '80' });
 
     openAddExpense();
     cy.get('#expense-amount').clear().type('25');
@@ -402,9 +405,7 @@ describe('Budget flow', () => {
   });
 
   it('should show saving without a goal as extra instead of an excess', () => {
-    cy.get('#split-savings').clear().type('0');
-    cy.get('#split-wants').clear().type('50');
-    createBudget('1000');
+    createBudget('1000', { savings: '0', wants: '50' });
     goToMonth();
     const savingsCard = '.group-display[data-group="savings"]';
 

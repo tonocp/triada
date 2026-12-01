@@ -28,6 +28,25 @@ describe('GroupDisplay', () => {
     expect(wrapper.emitted('select')).toEqual([['needs'], ['needs']]);
   });
 
+  it('selects the group on Space like a native button', async () => {
+    const wrapper = mountCard(true);
+
+    await wrapper.trigger('keydown', { key: ' ' });
+    await wrapper.trigger('keydown', { key: ' ', repeat: true });
+
+    expect(wrapper.emitted('select')).toEqual([['needs']]);
+  });
+
+  it('lets Space scroll the page when the card is not interactive', async () => {
+    const wrapper = mountCard(false);
+    const event = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+
+    wrapper.element.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(wrapper.emitted('select')).toBeUndefined();
+  });
+
   it('ignores a held Enter that carried over from another control', async () => {
     const wrapper = mountCard(true);
 

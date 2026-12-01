@@ -12,6 +12,7 @@
     :tabindex="interactive ? 0 : undefined"
     @click="onSelect"
     @keydown.enter.prevent="!$event.repeat && onSelect()"
+    @keydown.space="onSpace"
   >
     <div class="group-header">
       <span class="group-icon-tile">
@@ -80,6 +81,12 @@ function onSelect(): void {
   }
 
   emit('select', props.group);
+}
+
+function onSpace(event: KeyboardEvent): void {
+  if (!props.interactive) return;
+  event.preventDefault();
+  if (!event.repeat) emit('select', props.group);
 }
 
 const groupIcon = GROUP_ICONS[props.group];

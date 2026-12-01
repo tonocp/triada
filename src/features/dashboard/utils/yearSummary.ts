@@ -1,17 +1,11 @@
 import { GROUP_ORDER, type BudgetMonth, type GroupType } from '@/domain/entities';
 
-export interface BucketTotals {
-  group: GroupType;
-  allocated: number;
-  spent: number;
-  remaining: number;
-}
-
 export interface MonthBucketSummary {
   allocated: number;
   spent: number;
-  remaining: number;
 }
+
+export type BucketTotals = MonthBucketSummary & { group: GroupType };
 
 export interface YearMonthSummary {
   month: number;
@@ -26,19 +20,11 @@ export interface YearSummary {
   totalsByGroup: BucketTotals[];
 }
 
-function createEmptyBucketSummary(): MonthBucketSummary {
-  return {
-    allocated: 0,
-    spent: 0,
-    remaining: 0,
-  };
-}
-
 function createEmptyMonthBuckets(): Record<GroupType, MonthBucketSummary> {
   return {
-    needs: createEmptyBucketSummary(),
-    wants: createEmptyBucketSummary(),
-    savings: createEmptyBucketSummary(),
+    needs: { allocated: 0, spent: 0 },
+    wants: { allocated: 0, spent: 0 },
+    savings: { allocated: 0, spent: 0 },
   };
 }
 
@@ -57,17 +43,11 @@ export function buildYearSummary(months: Array<BudgetMonth | null>, year: number
     monthByNumber.set(month.month, month);
   }
 
-  const totalsByGroupMap = new Map<GroupType, BucketTotals>(
-    GROUP_ORDER.map((group) => [
-      group,
-      {
-        group,
-        allocated: 0,
-        spent: 0,
-        remaining: 0,
-      },
-    ]),
-  );
+  const totals: Record<GroupType, BucketTotals> = {
+    needs: { group: 'needs', allocated: 0, spent: 0 },
+    wants: { group: 'wants', allocated: 0, spent: 0 },
+    savings: { group: 'savings', allocated: 0, spent: 0 },
+  };
 
   const monthSummaries: YearMonthSummary[] = [];
 
@@ -88,19 +68,16 @@ export function buildYearSummary(months: Array<BudgetMonth | null>, year: number
     const bucketSummaries = createEmptyMonthBuckets();
 
     for (const allocation of budgetMonth.allocations) {
-      const remaining = allocation.allocated - allocation.spent;
+      const groupTotals = totals[allocation.group];
+      if (!groupTotals) continue;
+
       bucketSummaries[allocation.group] = {
         allocated: allocation.allocated,
         spent: allocation.spent,
-        remaining,
       };
 
-      const totals = totalsByGroupMap.get(allocation.group);
-      if (totals) {
-        totals.allocated += allocation.allocated;
-        totals.spent += allocation.spent;
-        totals.remaining += remaining;
-      }
+      groupTotals.allocated += allocation.allocated;
+      groupTotals.spent += allocation.spent;
     }
 
     monthSummaries.push({
@@ -114,8 +91,6 @@ export function buildYearSummary(months: Array<BudgetMonth | null>, year: number
 
   return {
     months: monthSummaries,
-    totalsByGroup: GROUP_ORDER.map((group) => totalsByGroupMap.get(group)).filter(
-      (value): value is BucketTotals => value !== undefined,
-    ),
+    totalsByGroup: GROUP_ORDER.map((group) => totals[group]),
   };
 }

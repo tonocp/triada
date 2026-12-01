@@ -67,7 +67,7 @@ async function bootstrap(): Promise<void> {
     theme: {
       preset: TriadaPreset,
       options: {
-        darkModeSelector: '.dark',
+        darkModeSelector: false,
       },
     },
     locale: getPrimeVueLocale(getLocale()),
